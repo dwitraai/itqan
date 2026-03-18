@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Admin Perpustakaan</title>
+
+<style>
+
+body{
+font-family:Arial;
+padding:20px;
+background:#fff;
+}
+
+textarea{
+width:100%;
+min-height:100px;
+}
+
+button{
+background:#00008b;
+color:white;
+padding:10px;
+border:none;
+margin-top:10px;
+cursor:pointer;
+}
+
+#displayData{
+display:flex;
+flex-wrap:wrap;
+gap:15px;
+margin-top:20px;
+}
+
+.card{
+border:1px solid #ddd;
+padding:15px;
+width:300px;
+}
+
+progress{
+width:100%;
+}
+
+</style>
+</head>
+
+<body>
+
+<h2>Upload File Perpustakaan</h2>
+
+<form onsubmit="submitOrder(event)">
+
+<textarea id="Deskripsi" placeholder="Deskripsi" required></textarea>
+<br><br>
+
+<input type="file" id="fileInput" required>
+<br><br>
+
+<button type="submit">Upload</button>
+
+</form>
+
+<br>
+
+<button onclick="deleteAllOrders()">Hapus Semua Data</button>
+
+<div id="displayData"></div>
+
+
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-storage.js"></script>
+
+<script src="script.js"></script>
+
+<script>
+
+const database = firebase.database();
+const ordersRef = database.ref("dwitra/perpustakaan/data/umum");
+
+const displayData=document.getElementById("displayData");
+
+
+function renderOrders(snapshot){
+
+displayData.innerHTML="";
+
+snapshot.forEach(function(child){
+
+const data=child.val();
+const key=child.key;
+
+const div=document.createElement("div");
+div.className="card";
+
+div.innerHTML+=`<p><b>${data.nama_file}</b></p>`;
+div.innerHTML+=`<p>${data.deskripsi}</p>`;
+
+const downloadBtn=document.createElement("button");
+downloadBtn.textContent="Download";
+
+downloadBtn.onclick=function(){
+window.open(data.fileURL,"_blank");
+};
+
+div.appendChild(downloadBtn);
+
+
+const deleteBtn=document.createElement("button");
+deleteBtn.textContent="Hapus";
+
+deleteBtn.onclick=function(){
+confirmDelete(key);
+};
+
+div.appendChild(deleteBtn);
+
+displayData.appendChild(div);
+
+});
+
+}
+
+
+
+function submitOrder(event){
+
+event.preventDefault();
+
+const deskripsi=document.getElementById("Deskripsi").value;
+const file=document.getElementById("fileInput").files[0];
+
+if(!file){
+
+alert("Pilih file");
+
+return;
+
+}
+
+const tempId="upload_"+Date.now();
+
+const card=document.createElement("div");
+
+card.className="card";
+
+card.id=tempId;
+
+card.innerHTML=`
+
+<p>${file.name}</p>
+
+<p>Status Upload...</p>
+
+<progress value="0" max="100" id="progress_${tempId}"></progress>
+
+`;
+
+displayData.prepend(card);
+
+
+const uniqueName=Date.now()+"_"+file.name;
+
+const filePath="dwitra/perpustakaan/data/umum/files/"+uniqueName;
+
+const storageRef=firebase.storage().ref(filePath);
+
+const uploadTask=storageRef.put(file);
+
+
+
+uploadTask.on("state_changed",
+
+function(snapshot){
+
+const progress=(snapshot.bytesTransferred/snapshot.totalBytes)*100;
+
+document.getElementById("progress_"+tempId).value=progress;
+
+},
+
+function(error){
+
+alert("Upload gagal");
+
+document.getElementById(tempId).remove();
+
+},
+
+function(){
+
+uploadTask.snapshot.ref.getDownloadURL().then(function(downloadURL){
+
+const orderData={
+
+deskripsi:deskripsi,
+nama_file:file.name,
+fileURL:downloadURL,
+filePath:filePath,
+deliveryTime:firebase.database.ServerValue.TIMESTAMP,
+downloadCount:0
+
+};
+
+ordersRef.push(orderData);
+
+document.getElementById(tempId).remove();
+
+});
+
+}
+
+);
+
+document.getElementById("Deskripsi").value="";
+document.getElementById("fileInput").value="";
+
+}
+
+
+
+function confirmDelete(orderKey){
+
+if(confirm("Hapus data ini?")){
+
+ordersRef.child(orderKey).once("value").then(function(snapshot){
+
+const data=snapshot.val();
+
+if(data.filePath){
+
+firebase.storage().ref(data.filePath).delete()
+
+.then(function(){
+
+return ordersRef.child(orderKey).remove();
+
+})
+
+.then(function(){
+
+alert("Data dan file berhasil dihapus");
+
+});
+
+}
+
+});
+
+}
+
+}
+
+
+
+async function deleteAllOrders(){
+
+if(!confirm("Hapus SEMUA data dan file?")) return;
+
+try{
+
+const snapshot=await ordersRef.once("value");
+
+const promises=[];
+
+snapshot.forEach(function(child){
+
+const data=child.val();
+
+if(data.filePath){
+
+const deleteFile=firebase.storage().ref(data.filePath).delete();
+
+promises.push(deleteFile);
+
+}
+
+});
+
+await Promise.all(promises);
+
+await ordersRef.remove();
+
+alert("Semua data dan file berhasil dihapus");
+
+}catch(error){
+
+console.error(error);
+
+alert("Gagal menghapus");
+
+}
+
+}
+
+
+
+ordersRef.orderByChild("deliveryTime").on("value",function(snapshot){
+
+renderOrders(snapshot);
+
+});
+
+
+</script>
+
+</body>
+</html>

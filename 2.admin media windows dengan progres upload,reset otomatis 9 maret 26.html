@@ -1,0 +1,880 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <base target="_top">
+    <title>Admin Tutorial</title>
+<style>
+
+/* RESET DASAR */
+*{
+box-sizing:border-box;
+margin:0;
+padding:0;
+}
+
+/* BODY */
+body{
+font-family:Arial, Helvetica, sans-serif;
+background:#ffffff;
+color:#111111;
+line-height:1.6;
+padding:20px;
+text-align:justify;
+}
+
+/* HEADER */
+header{
+max-width:900px;
+margin:auto;
+margin-bottom:20px;
+}
+
+/* FORM */
+form{
+background:#ffffff;
+padding:20px;
+border:1px solid #ddd;
+border-radius:8px;
+margin-bottom:20px;
+}
+
+/* TEXTAREA */
+textarea{
+width:100%;
+min-height:80px;
+padding:10px;
+margin-bottom:10px;
+border:1px solid #ccc;
+border-radius:6px;
+font-size:14px;
+}
+
+/* INPUT */
+input[type="file"],
+input[type="password"],
+input[type="number"]{
+width:100%;
+padding:8px;
+margin-bottom:10px;
+border:1px solid #ccc;
+border-radius:6px;
+}
+
+/* PROGRESS BAR */
+progress{
+width:100%;
+height:18px;
+margin-top:5px;
+margin-bottom:10px;
+}
+
+/* TEXT PROGRESS */
+#progressTextMain,
+#progressTextSoal{
+font-size:13px;
+margin-bottom:10px;
+}
+
+/* BUTTON */
+button{
+background:#0b3d91;
+color:white;
+border:none;
+padding:10px 15px;
+margin:5px 5px 5px 0;
+border-radius:6px;
+cursor:pointer;
+font-size:14px;
+transition:0.3s;
+}
+
+/* BUTTON HOVER */
+button:hover{
+background:#072c6a;
+}
+
+/* DATA DISPLAY */
+#displayData{
+max-width:900px;
+margin:auto;
+}
+
+/* BOX DATA */
+#displayData div{
+background:white;
+border:1px solid #ddd;
+padding:15px;
+margin-bottom:15px;
+border-radius:8px;
+}
+
+/* VIDEO & AUDIO */
+video,audio{
+width:100%;
+margin-top:10px;
+margin-bottom:10px;
+}
+
+/* PAGE INFO */
+#pageInfo{
+text-align:center;
+margin:15px;
+font-weight:bold;
+}
+
+/* NAVIGATION BUTTON */
+#previousButton,
+#nextButton{
+display:inline-block;
+margin:10px 5px;
+}
+
+/* BACK BUTTON */
+.back-button{
+display:block;
+margin:30px auto;
+}
+
+/* SEEK BUTTON AREA */
+.seek-buttons{
+margin-top:10px;
+}
+
+/* RESPONSIVE TABLET */
+@media (max-width:768px){
+
+body{
+padding:15px;
+}
+
+button{
+width:100%;
+margin-bottom:8px;
+}
+
+}
+
+/* RESPONSIVE HP */
+@media (max-width:480px){
+
+body{
+padding:10px;
+font-size:14px;
+}
+
+textarea{
+min-height:70px;
+}
+
+button{
+font-size:14px;
+padding:10px;
+}
+
+}
+
+</style>
+</head>
+<body>
+    <header>
+
+        <!-- Formulir Input -->
+<form id="orderForm" onsubmit="submitOrder(event)">
+<textarea id="Deskripsi" placeholder="Deskripsi" required></textarea><br>
+
+<input type="file" id="fileInput" required><br>
+
+<textarea id="inputLink" placeholder="Input link"></textarea><br>
+
+<input type="file" id="fileSoalInput"><br>
+
+<input type="password" id="passwordInput" placeholder="Password untuk file soal"><br>
+
+<p>Progress Upload File:</p>
+<progress id="uploadProgressMain" value="0" max="99"></progress>
+<p id="progressTextMain"></p>
+
+<p>Progress Upload File Soal:</p>
+<progress id="uploadProgressSoal" value="0" max="99"></progress>
+<p id="progressTextSoal"></p>
+
+<button type="submit">Kirim</button>
+</form>
+ 
+        <button id="deleteAllButton" onclick="deleteAllOrders()">Hapus Semua data</button>
+
+
+        <input type="number" id="pageNumberInput" placeholder="Nomor Halaman">
+        <button onclick="searchByPageNumber()">Cari</button>
+    </header>
+
+    <div id="pageInfo"></div>
+    <div id="displayData"></div>
+    <button id="previousButton" onclick="previousPage()">Sebelumnya</button>
+    <button id="nextButton" onclick="nextPage()">Selanjutnya</button>
+
+    <!-- FIREBASE -->
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-storage.js"></script>
+        
+    <script src="script.js"></script>
+    
+<script>
+
+        const database = firebase.database();
+        const ordersRef = database.ref('dwitra/perpustakaan/windows');
+
+        var currentPage = 1;
+        var ordersPerPage = 1;
+
+function toggleOptions(key){
+    var optionDiv = document.getElementById("options_" + key);
+
+    if(optionDiv.style.display === "none"){
+        optionDiv.style.display = "block";
+    }else{
+        optionDiv.style.display = "none";
+    }
+}
+
+        ordersRef.on('value', function (snapshot) {
+            renderOrders(snapshot);
+        }, function (error) {
+            console.error(error);
+        });
+
+        function nextPage() {
+            currentPage++;
+            ordersRef.off();
+            ordersRef.on('value', function(snapshot) {
+                renderOrders(snapshot);
+            });
+        }
+
+        function previousPage() {
+            if (currentPage > 1) {
+                currentPage--;
+                ordersRef.off();
+                ordersRef.on('value', function(snapshot) {
+                    renderOrders(snapshot);
+                });
+            }
+        }
+
+        function searchByPageNumber() {
+            var pageNumber = parseInt(document.getElementById('pageNumberInput').value);
+            if (!isNaN(pageNumber) && pageNumber >= 1) {
+                currentPage = pageNumber;
+                ordersRef.off();
+                ordersRef.on('value', function(snapshot) {
+                    renderOrders(snapshot);
+                });
+            } else {
+                alert('Masukkan nomor halaman yang valid.');
+            }
+        }
+
+function handleFileDownload(fileURL, correctPassword, key, orderDiv, fileName)
+ {
+
+const userPassword = prompt('Masukkan password untuk mengunduh file:');
+
+if (userPassword !== correctPassword) {
+alert('Password salah. Tidak dapat mengunduh file.');
+return;
+}
+
+const progressBar = document.createElement("progress");
+progressBar.max = 100;
+progressBar.value = 0;
+
+const progressText = document.createElement("p");
+progressText.innerText = "Download: 0%";
+
+orderDiv.appendChild(progressBar);
+orderDiv.appendChild(progressText);
+
+fetch(fileURL)
+.then(response => {
+
+    if (!response.ok) {
+        throw new Error("Network error");
+    }
+
+    const contentLength = response.headers.get('content-length');
+    const total = contentLength ? parseInt(contentLength, 10) : 0;
+
+    let loaded = 0;
+    const reader = response.body.getReader();
+    const chunks = [];
+
+    function read() {
+
+        return reader.read().then(({ done, value }) => {
+
+            if (done) {
+
+                const blob = new Blob(chunks);
+                const blobUrl = URL.createObjectURL(blob);
+
+                const a = document.createElement("a");
+                a.href = blobUrl;
+                a.download = fileName || "file_soal";
+
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+
+                URL.revokeObjectURL(blobUrl);
+
+                if (progressBar) progressBar.remove();
+                if (progressText) progressText.remove();
+
+                alert("File berhasil didownload!");
+
+                updateDownloadData(key);
+
+                return;
+            }
+
+            chunks.push(value);
+            loaded += value.length;
+
+            const percent = total ? Math.round((loaded / total) * 100) : 0;
+
+            progressBar.value = percent;
+            progressText.innerText = "Download: " + percent + "%";
+
+            return read();
+        });
+
+    }
+
+    return read();
+
+})
+.catch(function(error){
+
+    console.error("Download gagal:", error);
+
+    if (progressBar) progressBar.remove();
+    if (progressText) progressText.remove();
+
+    alert("Download gagal. Periksa koneksi internet.");
+
+});
+
+}
+
+function updateDownloadData(key){
+
+const user = firebase.auth().currentUser;
+const userEmail = user ? user.email : "anonymous";
+
+ordersRef.child(key).transaction(function(order){
+
+if(order){
+
+order.downloadCount = (order.downloadCount || 0) + 1;
+
+order.downloaders = order.downloaders || [];
+
+if(!order.downloaders.includes(userEmail)){
+order.downloaders.push(userEmail);
+}
+
+return order;
+
+}
+
+});
+
+}
+
+function displayDownloaders(key) {
+            ordersRef.child(key).once('value', function(snapshot) {
+                var downloaders = snapshot.val().downloaders || [];
+                var downloadersDiv = document.getElementById('downloaders_' + key);
+                downloadersDiv.innerHTML = '<h3>Daftar Pendownload:</h3><ul>';
+                downloaders.forEach(function(email) {
+                    downloadersDiv.innerHTML += '<li>' + email + '</li>';
+                });
+                downloadersDiv.innerHTML += '</ul>';
+
+                // Tambahkan tombol hapus data pendownload
+                var deleteDownloadersButton = document.createElement('button');
+                deleteDownloadersButton.textContent = 'Hapus Data Pendownload';
+                deleteDownloadersButton.onclick = function () {
+                    if (confirm('Apakah Anda yakin ingin menghapus semua data yang telah mendownload?')) {
+                        deleteDownloaders(key);
+                    }
+                };
+                downloadersDiv.appendChild(deleteDownloadersButton);
+            });
+        }
+
+        function deleteDownloaders(key) {
+            ordersRef.child(key).transaction(function(order) {
+                if (order) {
+                    order.downloaders = [];
+                    return order;
+                }
+            }, function(error, committed, snapshot) {
+                if (error) {
+                    console.error('Error updating downloaders list:', error);
+                } else if (committed) {
+                    console.log('Downloaders list cleared.');
+                    displayDownloaders(key); // Update the display after deletion
+                }
+            });
+        }
+
+        function renderOrders(snapshot) {
+            document.getElementById('displayData').innerHTML = "";
+            var dataCount = 0;
+            var startIndex = (currentPage - 1) * ordersPerPage;
+            snapshot.forEach(function (childSnapshot) {
+                if (dataCount === startIndex) {
+                    var data = childSnapshot.val();
+                    var key = childSnapshot.key;
+                    var orderDiv = document.createElement('div');
+                    orderDiv.id = key;
+                    orderDiv.innerHTML += '<p>Nomor: ' + (dataCount + 1) + '</p>';
+                    orderDiv.innerHTML += '<p>Nama File: ' + data.nama_file + '</p>';
+                    orderDiv.innerHTML += '<p>Deskripsi: ' + data.deskripsi + '</p>';
+                    orderDiv.innerHTML += '<p>Jumlah Unduhan: ' + (data.downloadCount || 0) + '</p>';
+
+                    if (data.fileURL.toLowerCase().includes('.mp4') || data.fileURL.toLowerCase().includes('.webm') || data.fileURL.toLowerCase().includes('.ogv')) {
+                        var videoElement = document.createElement('video');
+                        videoElement.id = 'video_' + key;
+                        videoElement.src = data.fileURL;
+                        videoElement.controls = true;
+                        orderDiv.appendChild(videoElement);
+
+                        var playButton = document.createElement('button');
+                        playButton.textContent = 'Putar Video';
+                        playButton.onclick = function () {
+                            togglePlayPause(videoElement, playButton);
+                        };
+                        orderDiv.appendChild(playButton);
+
+                        var fullScreenButton = document.createElement('button');
+                        fullScreenButton.textContent = 'Layar Penuh';
+                        fullScreenButton.onclick = function () {
+                            toggleFullScreen(videoElement);
+                        };
+                        orderDiv.appendChild(fullScreenButton);
+
+                        var stopButton = document.createElement('button');
+                        stopButton.textContent = 'Berhenti';
+                        stopButton.style.display = 'none';
+                        stopButton.onclick = function () {
+                            stopVideo(videoElement, playButton, stopButton);
+                        };
+                        orderDiv.appendChild(stopButton);
+
+                        // Tombol maju dan mundur 5 detik
+                        var seekButtonsDiv = createSeekButtons(videoElement);
+                        orderDiv.appendChild(seekButtonsDiv);
+
+                    } else if (data.fileURL.toLowerCase().includes('.mp3') || data.fileURL.toLowerCase().includes('.wav') || data.fileURL.toLowerCase().includes('.ogg')) {
+                        var audioElement = document.createElement('audio');
+                        audioElement.id = 'audio_' + key;
+                        audioElement.src = data.fileURL;
+                        orderDiv.appendChild(audioElement);
+
+                        var playButton = document.createElement('button');
+                        playButton.textContent = 'Putar';
+                        playButton.onclick = function () {
+                            togglePlayPause(audioElement, playButton);
+                        };
+                        orderDiv.appendChild(playButton);
+
+                        // Tombol maju dan mundur 5 detik
+                        var seekButtonsDiv = createSeekButtons(audioElement);
+                        orderDiv.appendChild(seekButtonsDiv);
+                    }
+
+                    if (data.inputLink) {
+                        var linkElement = document.createElement('button');
+                        linkElement.textContent = 'Pertanyaan';
+                        linkElement.onclick = function () {
+                            window.open(data.inputLink, '_blank');
+                        };
+                        orderDiv.appendChild(linkElement);
+                    }
+
+                    if (data.fileSoalURL) {
+                        var soalElement = document.createElement('button');
+                        soalElement.textContent = 'Download File';
+soalElement.onclick = function () {
+    handleFileDownload(data.fileSoalURL, data.fileSoalPassword, key, orderDiv, data.fileSoalName);
+};
+                        orderDiv.appendChild(soalElement);
+                    }
+
+// tombol opsi lainnya
+var optionButton = document.createElement('button');
+optionButton.textContent = 'Opsi Lainnya';
+optionButton.onclick = function(){
+    toggleOptions(key);
+};
+orderDiv.appendChild(optionButton);
+
+// container opsi
+var optionDiv = document.createElement('div');
+optionDiv.id = "options_" + key;
+optionDiv.style.display = "none";
+
+// tombol lihat pendownload
+var showDownloadersButton = document.createElement('button');
+showDownloadersButton.textContent = 'Lihat Data Pendownload';
+showDownloadersButton.onclick = function () {
+    displayDownloaders(key);
+};
+optionDiv.appendChild(showDownloadersButton);
+
+// tombol hapus
+var deleteButton = document.createElement('button');
+deleteButton.textContent = 'Hapus';
+deleteButton.onclick = function () {
+    confirmDelete(key);
+};
+optionDiv.appendChild(deleteButton);
+
+// tombol reset download
+var resetDownloadButton = document.createElement('button');
+resetDownloadButton.textContent = 'Reset Jumlah Unduhan';
+resetDownloadButton.onclick = function () {
+    resetDownloadCount(key);
+};
+optionDiv.appendChild(resetDownloadButton);
+
+orderDiv.appendChild(optionDiv);
+
+// tempat menampilkan email pendownload
+var downloadersDiv = document.createElement('div');
+downloadersDiv.id = 'downloaders_' + key;
+orderDiv.appendChild(downloadersDiv);
+
+                    document.getElementById('displayData').appendChild(orderDiv);
+                }
+
+                dataCount++;
+            });
+
+            var totalPages = Math.ceil(dataCount / ordersPerPage);
+            document.getElementById('pageInfo').innerHTML = "Halaman " + currentPage + " dari " + totalPages;
+            document.getElementById('previousButton').style.display = currentPage === 1 ? 'none' : 'inline-block';
+            document.getElementById('nextButton').style.display = currentPage === totalPages ? 'none' : 'inline-block';
+        }
+
+        function createSeekButtons(mediaElement) {
+            var seekButtonsDiv = document.createElement('div');
+            seekButtonsDiv.className = 'seek-buttons';
+
+            // Input untuk pengaturan detik maju/mundur
+            var seekInput = document.createElement('input');
+            seekInput.type = 'number';
+            seekInput.value = 5; // Default 5 detik
+            seekInput.min = 1; // Minimal 1 detik
+            seekInput.style.width = '50px';
+            seekButtonsDiv.appendChild(seekInput);
+
+            var forwardButton = document.createElement('button');
+            forwardButton.textContent = 'Maju';
+            forwardButton.onclick = function () {
+                mediaElement.currentTime += parseFloat(seekInput.value);
+            };
+            seekButtonsDiv.appendChild(forwardButton);
+
+            var backwardButton = document.createElement('button');
+            backwardButton.textContent = 'Mundur';
+            backwardButton.onclick = function () {
+                mediaElement.currentTime -= parseFloat(seekInput.value);
+            };
+            seekButtonsDiv.appendChild(backwardButton);
+
+            return seekButtonsDiv;
+        }
+
+        function togglePlayPause(mediaElement, playButton) {
+            if (mediaElement.paused || mediaElement.ended) {
+                mediaElement.play();
+                playButton.textContent = 'Pause';
+            } else {
+                mediaElement.pause();
+                playButton.textContent = 'Putar';
+            }
+        }
+
+        function toggleFullScreen(videoElement) {
+            if (videoElement.requestFullscreen) {
+                videoElement.requestFullscreen();
+            } else if (videoElement.mozRequestFullScreen) { // Firefox
+                videoElement.mozRequestFullScreen();
+            } else if (videoElement.webkitRequestFullscreen) { // Chrome, Safari, Opera
+                videoElement.webkitRequestFullscreen();
+            } else if (videoElement.msRequestFullscreen) { // IE/Edge
+                videoElement.msRequestFullscreen();
+            }
+        }
+
+        function stopVideo(videoElement, playButton, stopButton) {
+            videoElement.pause();
+            videoElement.currentTime = 0;
+            playButton.textContent = 'Putar';
+            stopButton.style.display = 'none';
+        }
+
+function submitOrder(event) {
+
+event.preventDefault();
+
+var deskripsi = document.getElementById('Deskripsi').value;
+var fileInput = document.getElementById('fileInput').files[0];
+var inputLink = document.getElementById('inputLink').value;
+var fileSoalInput = document.getElementById('fileSoalInput').files[0];
+var passwordInput = document.getElementById('passwordInput').value;
+
+if (!fileInput) {
+alert("Pilih file terlebih dahulu");
+return;
+}
+
+var uniqueName = Date.now() + "_" + fileInput.name;
+
+var storageRef = firebase.storage().ref('dwitra/perpustakaan/windows/' + uniqueName);
+
+var uploadTask = storageRef.put(fileInput);
+
+uploadTask.on('state_changed',
+
+function(snapshot){
+
+var progress = (snapshot.bytesTransferred / snapshot.totalBytes) * 100;
+
+document.getElementById("uploadProgressMain").value = progress;
+
+document.getElementById("progressTextMain").innerHTML =
+"Upload File: " + Math.round(progress) + "%";
+
+},
+
+function(error){
+console.error("Upload gagal:", error);
+alert("Upload file utama gagal");
+},
+
+function(){
+
+uploadTask.snapshot.ref.getDownloadURL().then(function(fileURL){
+
+var orderData = {
+deskripsi: deskripsi,
+nama_file: fileInput.name,
+fileURL: fileURL,
+inputLink: inputLink || "",
+fileSoalPassword: passwordInput || ""
+};
+
+if (fileSoalInput) {
+
+var uniqueSoal = Date.now() + "_soal_" + fileSoalInput.name;
+
+var soalRef = firebase.storage().ref('dwitra/perpustakaan/windows/' + uniqueSoal);
+
+var uploadSoal = soalRef.put(fileSoalInput);
+
+uploadSoal.on('state_changed',
+
+function(snapshot){
+
+var progress = (snapshot.bytesTransferred / snapshot.totalBytes) * 100;
+
+document.getElementById("uploadProgressSoal").value = progress;
+
+document.getElementById("progressTextSoal").innerHTML =
+"Upload File Soal: " + Math.round(progress) + "%";
+
+},
+
+function(error){
+console.error("Upload soal gagal:", error);
+alert("Upload file soal gagal");
+},
+
+function(){
+
+uploadSoal.snapshot.ref.getDownloadURL().then(function(fileSoalURL){
+
+orderData.fileSoalURL = fileSoalURL;
+orderData.fileSoalName = fileSoalInput.name;
+
+ordersRef.push(orderData)
+
+.then(function(){
+
+alert("File berhasil disimpan!");
+
+document.getElementById("orderForm").reset();
+
+document.getElementById("uploadProgressMain").value = 0;
+document.getElementById("uploadProgressSoal").value = 0;
+
+document.getElementById("progressTextMain").innerHTML = "";
+document.getElementById("progressTextSoal").innerHTML = "";
+})
+
+.catch(function(error){
+
+alert("Gagal menyimpan data!");
+console.error(error);
+
+});
+
+});
+
+});
+
+} else {
+
+ordersRef.push(orderData)
+
+.then(function(){
+
+alert("File berhasil disimpan!");
+
+document.getElementById("orderForm").reset();
+
+document.getElementById("uploadProgressMain").value = 0;
+
+})
+
+.catch(function(error){
+
+alert("Gagal menyimpan data!");
+console.error(error);
+
+});
+
+}
+
+});
+
+}
+
+);
+
+}
+
+function confirmDelete(key) {
+
+if (!confirm('Apakah Anda yakin ingin menghapus data ini?')) return;
+
+ordersRef.child(key).once("value").then(function(snapshot){
+
+const data = snapshot.val();
+
+const deletePromises = [];
+
+if(data.fileURL){
+
+const fileRef = firebase.storage().refFromURL(data.fileURL);
+deletePromises.push(fileRef.delete());
+
+}
+
+if(data.fileSoalURL){
+
+const soalRef = firebase.storage().refFromURL(data.fileSoalURL);
+deletePromises.push(soalRef.delete());
+
+}
+
+Promise.all(deletePromises)
+.then(function(){
+
+return ordersRef.child(key).remove();
+
+})
+.then(function(){
+
+alert("Data dan file berhasil dihapus");
+
+})
+.catch(function(error){
+
+console.error("Gagal menghapus:", error);
+alert("Gagal menghapus file");
+
+});
+
+});
+
+} 
+
+function resetDownloadCount(key) {
+    var confirmed = confirm("Apakah Anda yakin ingin mereset jumlah unduhan?");
+    if (confirmed) {
+        ordersRef.child(key).update({
+            downloadCount: 0
+        }).then(function() {
+            console.log("Jumlah unduhan berhasil direset.");
+            var downloadCountElement = document.querySelector("#" + key + " p:nth-of-type(4)");
+            if (downloadCountElement) {
+                downloadCountElement.textContent = "Jumlah Unduhan: 0";
+            }
+        }).catch(function(error) {
+            console.error("Gagal mereset jumlah unduhan:", error);
+        });
+    }
+        }
+        
+function deleteAllOrders(){
+
+if(!confirm("Apakah Anda yakin ingin menghapus semua data?")) return;
+
+ordersRef.once("value").then(function(snapshot){
+
+const deleteTasks = [];
+
+snapshot.forEach(function(child){
+
+const data = child.val();
+
+if(data.fileURL){
+deleteTasks.push(firebase.storage().refFromURL(data.fileURL).delete());
+}
+
+if(data.fileSoalURL){
+deleteTasks.push(firebase.storage().refFromURL(data.fileSoalURL).delete());
+}
+
+});
+
+Promise.all(deleteTasks)
+.then(function(){
+return ordersRef.remove();
+})
+.then(function(){
+alert("Semua data dan file berhasil dihapus");
+});
+
+});
+
+}
+
+firebase.auth().onAuthStateChanged(function(user) {
+            if (user) {
+
+            } else {
+                window.location.href = 'login.html';
+            }
+        });
+    </script>
+        <button class="back-button" onclick="window.location.href='admin pengurus.html'">Kembali</button>
+</body>
+</html>

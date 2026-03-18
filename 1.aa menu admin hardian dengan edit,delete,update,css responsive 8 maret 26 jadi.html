@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Menu</title>
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: Arial, sans-serif;
+            margin: 0;
+            padding: 0;
+            background: #ffffff; /* Background putih */
+            color: #111111; /* Tulisan hitam gelap */
+        }
+
+        .container {
+            max-width: 1000px;
+            margin: auto;
+            padding: 20px;
+        }
+
+        .form-container {
+            background: #f8f8f8;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+            margin-bottom: 30px;
+        }
+
+        input[type="text"] {
+            width: 100%;
+            padding: 14px;
+            margin-bottom: 15px;
+            border: 1px solid #ccc;
+            border-radius: 6px;
+            font-size: 16px;
+        }
+
+        button {
+            padding: 12px 18px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 15px;
+            margin-right: 5px;
+            margin-bottom: 5px;
+            transition: 0.3s;
+        }
+
+        #submitBtn {
+            background-color: #007BFF;
+            color: white;
+        }
+
+        #submitBtn:hover {
+            background-color: #0056b3;
+        }
+
+        .edit-btn {
+            background-color: #28a745;
+            color: white;
+        }
+
+        .edit-btn:hover {
+            background-color: #1e7e34;
+        }
+
+        .delete-btn {
+            background-color: #dc3545;
+            color: white;
+        }
+
+        .delete-btn:hover {
+            background-color: #bd2130;
+        }
+
+        .data-list {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+
+        .data-item {
+            background: #ffffff;
+            padding: 20px;
+            border-radius: 8px;
+            border: 1px solid #e0e0e0;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.05);
+            display: flex;
+            flex-direction: column;
+            text-align: justify; /* Rata kiri kanan */
+        }
+
+        .data-item a {
+            color: #007BFF;
+            text-decoration: none;
+            font-weight: bold;
+            margin-bottom: 8px;
+            word-break: break-word;
+        }
+
+        .data-item a:hover {
+            text-decoration: underline;
+        }
+
+        .status {
+            font-size: 14px;
+            margin-bottom: 10px;
+            color: #444;
+        }
+
+        /* Responsive */
+        @media (max-width: 768px) {
+            .container {
+                padding: 15px;
+            }
+
+            input[type="text"] {
+                font-size: 14px;
+            }
+
+            button {
+                width: 100%;
+            }
+        }
+
+        @media (max-width: 480px) {
+            input[type="text"] {
+                padding: 12px;
+            }
+
+            .data-item {
+                padding: 15px;
+            }
+        }
+
+    </style>
+
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-storage.js"></script>
+
+    <script>
+        const firebaseConfig = {
+  apiKey: "AIzaSyA5x1aoqkefxxAECTFVjuO2CcunL4DJA5o",
+
+  authDomain: "projek-ku-93f22.firebaseapp.com",
+
+  databaseURL: "https://projek-ku-93f22-default-rtdb.asia-southeast1.firebasedatabase.app",
+
+  projectId: "projek-ku-93f22",
+
+  storageBucket: "projek-ku-93f22.appspot.com",
+
+  messagingSenderId: "127765692863",
+
+  appId: "1:127765692863:web:9d9bb2e3a0ab93ff3e610a",
+
+  measurementId: "G-0NV0H8P70J"
+
+};
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.database().ref("dwitra/perpustakaan/menu/peserta");
+
+        let editKey = null;
+
+        function submitData() {
+            const inputField = document.getElementById("menuHtml");
+            const menuHtml = inputField.value.trim();
+            if (!menuHtml) return;
+
+            const tempDiv = document.createElement("div");
+            tempDiv.innerHTML = menuHtml;
+            const linkElement = tempDiv.querySelector("a");
+
+            if (!linkElement) {
+                alert("Harap masukkan tag <a> yang valid.");
+                return;
+            }
+
+            const newData = {
+                menu: linkElement.textContent.trim(),
+                link: linkElement.getAttribute("href")
+            };
+
+            if (editKey) {
+                db.child(editKey).update(newData).then(() => {
+                    alert("Anda telah berhasil memperbaharui data.");
+                    editKey = null;
+                    inputField.value = "";
+                    document.getElementById("submitBtn").innerText = "Kirim";
+                    fetchData();
+                });
+            } else {
+                newData.status = "Tidak Ditampilkan";
+                db.push(newData).then(() => {
+                    inputField.value = "";
+                    fetchData();
+                });
+            }
+        }
+
+        function fetchData() {
+            const dataList = document.getElementById("dataList");
+            dataList.innerHTML = "";
+
+            db.once("value", snapshot => {
+                snapshot.forEach(childSnapshot => {
+                    const key = childSnapshot.key;
+                    const data = childSnapshot.val();
+
+                    const item = document.createElement("div");
+                    item.className = "data-item";
+
+                    const checkbox = document.createElement("input");
+                    checkbox.type = "checkbox";
+                    checkbox.checked = data.status === "Ditampilkan";
+                    checkbox.addEventListener("change", () => {
+                        const newStatus = checkbox.checked ? "Ditampilkan" : "Tidak Ditampilkan";
+                        db.child(key).update({ status: newStatus }).then(() => {
+                            fetchData();
+                        });
+                    });
+
+                    const link = document.createElement("a");
+                    link.href = data.link;
+                    link.target = "_blank";
+                    link.innerText = data.menu;
+
+                    const status = document.createElement("span");
+                    status.className = "status";
+                    status.innerText = checkbox.checked
+                        ? `Status keterangan: ${data.menu} Ditampilkan`
+                        : `Status keterangan: ${data.menu} Tidak Ditampilkan`;
+
+                    if (data.status === "Tidak Ditampilkan") {
+                        link.style.display = "none";
+                    }
+
+                    const editBtn = document.createElement("button");
+                    editBtn.className = "edit-btn";
+                    editBtn.innerText = "Edit";
+                    editBtn.addEventListener("click", () => {
+                        document.getElementById("menuHtml").value =
+                            `<a href="${data.link}">${data.menu}</a>`;
+                        editKey = key;
+                        document.getElementById("submitBtn").innerText = "Update";
+                        window.scrollTo({ top: 0, behavior: "smooth" });
+                    });
+
+                    const deleteBtn = document.createElement("button");
+                    deleteBtn.className = "delete-btn";
+                    deleteBtn.innerText = "Hapus";
+                    deleteBtn.addEventListener("click", () => {
+                        if (confirm("Apakah Anda ingin menghapus data ini?")) {
+                            db.child(key).remove().then(() => {
+                                fetchData();
+                            });
+                        }
+                    });
+
+                    item.appendChild(checkbox);
+                    item.appendChild(link);
+                    item.appendChild(status);
+                    item.appendChild(editBtn);   // Tombol Edit di atas
+                    item.appendChild(deleteBtn); // Tombol Hapus di bawah
+
+                    dataList.appendChild(item);
+                });
+            });
+        }
+
+        function deleteAllData() {
+            if (confirm("Apakah Anda ingin menghapus semua data?")) {
+                db.remove().then(() => {
+                    fetchData();
+                });
+            }
+        }
+
+        document.addEventListener("DOMContentLoaded", fetchData);
+    </script>
+</head>
+<body>
+
+    <div class="form-container">
+        <input type="text" id="menuHtml"
+            placeholder="Masukkan kodenya disini">
+        <button id="submitBtn" onclick="submitData()">Kirim</button>
+        <button onclick="deleteAllData()">Hapus Semua Data</button>
+    </div>
+
+    <div class="data-list" id="dataList"></div>
+
+</body>
+</html>

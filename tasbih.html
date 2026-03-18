@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Aplikasi Tasbih Dwitra</title>
+
+  <style>
+    /* Reset dasar */
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: Arial, sans-serif;
+      background-color: #ffffff; /* Background putih */
+      color: #111111; /* Hitam gelap */
+      line-height: 1.6;
+      padding: 20px;
+      text-align: justify; /* Rata kiri kanan */
+    }
+
+    .container {
+      max-width: 600px;
+      margin: auto;
+      text-align: center;
+    }
+
+    img {
+      max-width: 100%;
+      height: auto;
+      display: block;
+      margin: 0 auto 20px auto;
+    }
+
+    h1 {
+      text-align: center;
+      margin-bottom: 10px;
+    }
+
+    p {
+      margin-bottom: 15px;
+    }
+
+    #score {
+      font-size: 24px;
+      margin: 20px 0;
+      text-align: center;
+    }
+
+    button {
+      font-size: 16px;
+      padding: 10px 20px;
+      margin: 8px;
+      cursor: pointer;
+      border: 1px solid #000;
+      background-color: #f5f5f5;
+      transition: 0.3s;
+    }
+
+    button:hover {
+      background-color: #e0e0e0;
+    }
+
+    /* Responsive tambahan */
+    @media (max-width: 480px) {
+      h1 {
+        font-size: 20px;
+      }
+
+      #score {
+        font-size: 20px;
+      }
+
+      button {
+        width: 100%;
+        margin: 5px 0;
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <div class="container">
+    <img src="logo dwitra.jpg" alt="Logo Dwitra">
+
+    <h1>Tasbih Dwitra</h1>
+
+    <p>Silahkan klik tombol dzikir untuk memulai.</p>
+
+    <button onclick="tambahSkor()">Dzikir</button>
+
+    <div id="score">
+      Skor: <span id="skorValue">0</span>
+    </div>
+
+    <button onclick="resetSkor()">Reset</button>
+    <br>
+  </div>
+
+  <script>
+    let skor = 0;
+
+    function tambahSkor() {
+      skor++;
+      updateSkor();
+    }
+
+    function resetSkor() {
+      skor = 0;
+      updateSkor();
+    }
+
+    function updateSkor() {
+      document.getElementById("skorValue").innerText = skor;
+    }
+  </script>
+    <button onclick="window.location.href='admin peserta.html'">Kembali</button>
+</body>
+</html>

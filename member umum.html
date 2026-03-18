@@ -1,0 +1,748 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Perpustakaan Itqan</title>
+
+<style>
+/* FULLSCREEN MODAL */
+.preview-modal{
+    position:fixed;
+    top:0;
+    left:0;
+    width:100%;
+    height:100%;
+    background:rgba(0,0,0,0.9);
+    display:flex;
+    flex-direction:column;
+    z-index:9999;
+}
+
+/* HEADER */
+.preview-header{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    padding:10px 15px;
+    background:#111;
+    color:#fff;
+}
+
+/* AREA ISI */
+.preview-content{
+    flex:1;
+    display:flex;
+    justify-content:center;
+    align-items:center;
+    overflow:auto;
+    position:relative;
+}
+
+/* GAMBAR */
+.preview-content img{
+    max-width:90%;
+    max-height:90%;
+    transition:transform 0.2s ease;
+    cursor:grab;
+}
+
+/* IFRAME */
+.preview-content iframe{
+    width:100%;
+    height:100%;
+    border:none;
+}
+
+/* CONTROL ZOOM */
+.preview-controls{
+    display:flex;
+    gap:10px;
+}
+
+.preview-controls button{
+    background:#333;
+}
+
+.preview-container{
+    animation: fadeIn 0.3s ease;
+}
+
+@keyframes fadeIn{
+    from{opacity:0; transform:scale(0.98);}
+    to{opacity:1; transform:scale(1);}
+}
+
+.preview-container iframe,
+.preview-container img{
+    width:100%;
+    max-height:400px;
+}
+
+.preview-close{
+    background:#b00020;
+}
+
+.preview-close:hover{
+    background:#800000;
+}
+
+.card button {
+    display: block;
+    width: 100%;
+    margin-top: 8px;
+}
+
+/* Reset dasar agar layout konsisten */
+*{
+margin:0;
+padding:0;
+box-sizing:border-box;
+}
+
+/* Body utama */
+body{
+font-family:Arial, Helvetica, sans-serif;
+background:#ffffff;
+color:#111111; /* hitam gelap */
+padding:20px;
+line-height:1.6;
+text-align:justify; /* rata kiri kanan */
+}
+
+/* Judul */
+h2{
+margin-bottom:20px;
+text-align:left;
+}
+
+/* textarea */
+textarea{
+width:100%;
+min-height:100px;
+padding:10px;
+border:1px solid #ccc;
+border-radius:4px;
+font-size:14px;
+}
+
+/* input file */
+input[type="file"]{
+width:100%;
+}
+
+/* input nomor halaman */
+input[type="number"]{
+padding:8px;
+border:1px solid #ccc;
+border-radius:4px;
+margin-top:10px;
+}
+
+/* tombol */
+button{
+background:#00008b;
+color:#ffffff;
+border:none;
+padding:10px 15px;
+margin-top:10px;
+border-radius:4px;
+cursor:pointer;
+font-size:14px;
+transition:0.3s;
+}
+
+button:hover{
+background:#000066;
+}
+
+/* area card */
+#displayData{
+display:flex;
+flex-wrap:wrap;
+gap:20px;
+margin-top:20px;
+}
+
+/* card data */
+.card{
+flex:1 1 calc(50% - 20px);
+background:#ffffff;
+border:1px solid #ddd;
+border-radius:6px;
+padding:15px;
+box-shadow:0 2px 8px rgba(0,0,0,0.1);
+text-align:justify;
+}
+
+/* teks dalam card */
+.card p{
+margin-bottom:8px;
+}
+
+/* progress bar */
+progress{
+width:100%;
+height:15px;
+margin-top:10px;
+}
+
+/* efek saat upload */
+.uploading{
+opacity:0.7;
+}
+
+/* menu opsi */
+.options-menu{
+display:none;
+margin-top:10px;
+}
+
+/* pagination */
+#pageInfo{
+margin-top:15px;
+margin-bottom:10px;
+}
+
+/* tombol kembali */
+.back-button{
+margin-top:30px;
+background:#444;
+}
+
+.back-button:hover{
+background:#222;
+}
+
+/* =========================
+RESPONSIVE TABLET
+========================= */
+@media (max-width:900px){
+
+.card{
+flex:1 1 100%;
+}
+
+}
+
+/* =========================
+RESPONSIVE HP
+========================= */
+@media (max-width:600px){
+
+body{
+padding:15px;
+font-size:14px;
+}
+
+button{
+width:100%;
+}
+
+textarea{
+font-size:14px;
+}
+
+input[type="number"]{
+width:100%;
+}
+
+}
+
+</style>
+</head>
+
+<body>
+
+        <input type="number" id="pageNumberInput" placeholder="Nomor Halaman">
+        <button onclick="searchByPageNumber()">Cari</button>
+
+    <div id="pageInfo"></div>
+    <div id="displayData"></div>
+    <button id="previousButton" onclick="previousPage()">Sebelumnya</button>
+    <button id="nextButton" onclick="nextPage()">Selanjutnya</button>
+
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-storage.js"></script>
+    <script src="script.js"></script>
+
+    <script>
+        const database = firebase.database();
+        const ordersRef = database.ref('dwitra/perpustakaan/data/umum');
+
+        function formatIndojakartaTime(time) {
+            return new Intl.DateTimeFormat('id-ID', {
+                timeZone: 'Asia/Jakarta',
+                dateStyle: 'medium',
+                timeStyle: 'medium'
+            }).format(new Date(time));
+        }
+
+        function minus3Minutes(time) {
+            return new Date(time).getTime() - 3 * 60 * 1000;
+        }
+
+        let currentPage = 1;
+        const ordersPerPage = 10;
+
+        function renderOrders(snapshot) {
+            const displayData = document.getElementById('displayData');
+            displayData.innerHTML = "";
+
+            let dataCount = 0;
+            const startIndex = (currentPage - 1) * ordersPerPage;
+
+snapshot.forEach(function (childSnapshot) {
+    if (dataCount >= startIndex && dataCount < startIndex + ordersPerPage) {
+
+        const data = childSnapshot.val();
+        const key = childSnapshot.key;
+
+        // hitung waktu (tidak mengubah data asli)
+        const fixedTime = minus3Minutes(data.deliveryTime);
+
+        const orderDiv = document.createElement('div');
+        orderDiv.className = "card";
+
+        orderDiv.innerHTML += '<p>Nomor: ' + (dataCount + 1) + '</p>';
+        orderDiv.innerHTML += '<p>Waktu Pengiriman Formulir: ' + formatIndojakartaTime(fixedTime) + '</p>';
+        orderDiv.innerHTML += '<p>Nama File: ' + data.nama_file + '</p>';
+        orderDiv.innerHTML += '<p>Deskripsi: ' + data.deskripsi + '</p>';
+
+        // Tombol Preview
+const previewButton = document.createElement('button');
+previewButton.textContent = 'Preview File';
+previewButton.onclick = function () {
+    previewFile(orderDiv, data.fileURL, data.nama_file);
+};
+orderDiv.appendChild(previewButton);
+
+        // Tombol Download
+        const downloadButton = document.createElement('button');
+        downloadButton.textContent = 'Download File';
+        downloadButton.onclick = function () {
+            downloadFile(data.fileURL, data.nama_file);
+            incrementDownloadCount(key);
+        };
+        orderDiv.appendChild(downloadButton);
+
+        const downloadCountDiv = document.createElement('div');
+        downloadCountDiv.textContent = 'Unduhan: ' + (data.downloadCount || 0);
+        orderDiv.appendChild(downloadCountDiv);
+
+        displayData.appendChild(orderDiv);
+    }
+    dataCount++;
+});
+
+            const totalPages = Math.ceil(dataCount / ordersPerPage);
+            renderPageControls(totalPages);
+        }
+
+        function toggleOptionsMenu(orderKey) {
+            const optionsMenu = document.getElementById('optionsMenu_' + orderKey);
+            optionsMenu.style.display = optionsMenu.style.display === 'none' || optionsMenu.style.display === '' ? 'block' : 'none';
+        }
+
+        function renderPageControls(totalPages) {
+            document.getElementById('pageInfo').innerHTML = "Halaman " + currentPage + " dari " + totalPages;
+            document.getElementById('previousButton').style.display = currentPage === 1 ? "none" : "inline";
+            document.getElementById('nextButton').style.display = currentPage === totalPages ? "none" : "inline";
+        }
+
+        function nextPage() {
+            currentPage++;
+            ordersRef.off();
+            ordersRef.orderByChild("deliveryTime").on('value', function(snapshot) {
+                renderOrders(snapshot);
+            });
+        }
+
+        function previousPage() {
+            if (currentPage > 1) {
+                currentPage--;
+                ordersRef.off();
+                ordersRef.orderByChild("deliveryTime").on('value', function(snapshot) {
+                    renderOrders(snapshot);
+                });
+            }
+        }
+
+        function searchByPageNumber() {
+            const pageNumber = parseInt(document.getElementById('pageNumberInput').value);
+            if (!isNaN(pageNumber) && pageNumber >= 1) {
+                currentPage = pageNumber;
+                ordersRef.off();
+                ordersRef.orderByChild("deliveryTime").on('value', function(snapshot) {
+                    renderOrders(snapshot);
+                });
+            } else {
+                alert('Masukkan nomor halaman yang valid.');
+            }
+        }
+
+        function addDownloaderEmail(orderKey, email) {
+            const downloadersRef = ordersRef.child(orderKey).child('downloaders');
+            downloadersRef.push({
+                email: email,
+                downloadTime: firebase.database.ServerValue.TIMESTAMP
+            });
+        }
+
+        function incrementDownloadCount(orderKey) {
+            const currentCountRef = ordersRef.child(orderKey).child('downloadCount');
+            const userEmail = firebase.auth().currentUser.email;
+
+            currentCountRef.transaction(function(currentCount) {
+                return (currentCount || 0) + 1;
+            });
+
+            addDownloaderEmail(orderKey, userEmail);
+        }
+
+        function showDownloaders(orderKey) {
+            const downloadersRef = ordersRef.child(orderKey).child('downloaders');
+            downloadersRef.once('value', function(snapshot) {
+                if (snapshot.exists()) {
+                    let downloadersList = 'Daftar Pengunduh:\n';
+                    snapshot.forEach(function(childSnapshot) {
+                        const downloader = childSnapshot.val();
+                        downloadersList += 'Email: ' + downloader.email + ', Waktu Unduh: ' + formatIndojakartaTime(downloader.downloadTime) + '\n';
+                    });
+                    alert(downloadersList);
+                } else {
+                    alert('Belum ada yang mengunduh file ini.');
+                }
+            });
+        }
+
+        // Fungsi untuk mengunduh file
+        function downloadFile(fileURL, fileName) {
+            const link = document.createElement('a');
+            link.href = fileURL;
+link.target = "_blank";
+link.rel = "noopener";
+document.body.appendChild(link);
+link.click();
+document.body.removeChild(link);
+        }
+
+function previewFile(container, fileURL, fileName) {
+
+    // buat modal
+    const modal = document.createElement("div");
+    modal.className = "preview-modal";
+
+    let scale = 1;
+
+    const ext = fileName.split('.').pop().toLowerCase();
+
+    let content = "";
+
+    // GAMBAR (ADA ZOOM)
+    if (["jpg", "jpeg", "png", "gif", "webp"].includes(ext)) {
+        content = `<img id="previewImage" src="${fileURL}">`;
+    }
+
+    // PDF
+    else if (ext === "pdf") {
+        content = `<iframe src="${fileURL}"></iframe>`;
+    }
+
+    // VIDEO
+    else if (["mp4","webm","ogg"].includes(ext)) {
+        content = `
+            <video controls style="max-width:90%; max-height:90%;">
+                <source src="${fileURL}">
+            </video>
+        `;
+    }
+
+    // AUDIO
+    else if (["mp3","wav"].includes(ext)) {
+        content = `
+            <audio controls style="width:80%;">
+                <source src="${fileURL}">
+            </audio>
+        `;
+    }
+
+    // FILE LAIN
+    else {
+        content = `
+            <iframe src="https://docs.google.com/gview?url=${fileURL}&embedded=true"></iframe>
+        `;
+    }
+
+    modal.innerHTML = `
+        <div class="preview-header">
+            <span>${fileName}</span>
+            <div class="preview-controls">
+                <button onclick="zoomIn()">+</button>
+                <button onclick="zoomOut()">-</button>
+                <button onclick="resetZoom()">Reset</button>
+                <button onclick="closePreview()">Tutup</button>
+            </div>
+        </div>
+
+        <div class="preview-content">
+            ${content}
+        </div>
+    `;
+
+    document.body.appendChild(modal);
+
+    // === ZOOM FUNCTIONS ===
+    window.zoomIn = function(){
+        scale += 0.2;
+        applyZoom();
+    }
+
+    window.zoomOut = function(){
+        scale -= 0.2;
+        if(scale < 0.2) scale = 0.2;
+        applyZoom();
+    }
+
+    window.resetZoom = function(){
+        scale = 1;
+        applyZoom();
+    }
+
+    function applyZoom(){
+        const img = document.getElementById("previewImage");
+        if(img){
+            img.style.transform = "scale(" + scale + ")";
+        }
+    }
+
+    // SCROLL ZOOM (mouse wheel)
+    modal.addEventListener("wheel", function(e){
+        const img = document.getElementById("previewImage");
+        if(!img) return;
+
+        e.preventDefault();
+
+        if(e.deltaY < 0){
+            scale += 0.1;
+        }else{
+            scale -= 0.1;
+            if(scale < 0.2) scale = 0.2;
+        }
+
+        applyZoom();
+    });
+
+    // TUTUP
+    window.closePreview = function(){
+        modal.remove();
+    }
+
+    // klik luar untuk tutup
+    modal.addEventListener("click", function(e){
+        if(e.target === modal){
+            modal.remove();
+        }
+    });
+}
+
+// Fungsi untuk menghapus data
+function confirmDelete(orderKey) {
+
+if (confirm('Apakah Anda yakin ingin menghapus data ini?')) {
+
+ordersRef.child(orderKey).once("value", function(snapshot){
+
+const data = snapshot.val();
+
+if(data && data.storagePath){
+
+firebase.storage().ref(data.storagePath).delete()
+.catch(function(error){
+console.log("File mungkin sudah tidak ada:", error);
+})
+.then(function(){
+
+return ordersRef.child(orderKey).remove();
+
+})
+.then(function(){
+
+alert("Data dan file di storage berhasil dihapus");
+
+});
+
+}else{
+
+ordersRef.child(orderKey).remove()
+.then(()=>alert("Data berhasil dihapus"));
+
+}
+
+});
+
+}
+
+}
+
+function deleteDownloadCount(orderKey) {
+            if (confirm('Apakah Anda yakin ingin menghapus jumlah unduhan untuk data ini?')) {
+                const downloadCountRef = ordersRef.child(orderKey).child('downloadCount');
+                downloadCountRef.set(0)
+                    .then(() => alert('Jumlah unduhan berhasil diatur menjadi 0.'))
+                    .catch(error => console.error('Gagal mengatur jumlah unduhan:', error));
+            }
+        }
+
+function deleteAllOrders(){
+
+if(confirm("Apakah Anda yakin ingin menghapus semua data?")){
+
+ordersRef.once("value", function(snapshot){
+
+const promises=[];
+
+snapshot.forEach(function(child){
+
+const data = child.val();
+
+if(data.storagePath){
+
+promises.push(
+firebase.storage().ref(data.storagePath).delete().catch(()=>{})
+);
+
+}
+
+});
+
+Promise.all(promises).then(function(){
+
+ordersRef.remove()
+.then(()=>alert("Semua data dan file berhasil dihapus"));
+
+});
+
+});
+
+}
+
+}
+
+function deleteDownloaders(orderKey) {
+            if (confirm('Apakah Anda yakin ingin menghapus data pendownload untuk data ini?')) {
+                const downloadersRef = ordersRef.child(orderKey).child('downloaders');
+                downloadersRef.remove()
+                    .then(() => alert('Data pendownload berhasil dihapus.'))
+                    .catch(error => console.error('Gagal menghapus data pendownload:', error));
+            }
+        }
+
+        function submitOrder(event) {
+            event.preventDefault();
+
+            const deskripsi = document.getElementById('Deskripsi').value;
+            const fileInput = document.getElementById('fileInput');
+            const file = fileInput.files[0];
+
+if(!file){
+alert("Pilih file");
+return;
+}
+
+const displayData=document.getElementById("displayData");
+
+const tempId="upload_"+Date.now();
+
+const card=document.createElement("div");
+card.className="card uploading";
+card.id=tempId;
+
+card.innerHTML=`
+<p><b>${file.name}</b></p>
+<p>${deskripsi}</p>
+<p>Status: Uploading...</p>
+<progress value="0" max="100" id="progress_${tempId}"></progress>
+`;
+
+displayData.prepend(card);
+
+
+const uniqueName=Date.now()+"_"+file.name;
+
+const storageRef=firebase.storage().ref("dwitra/perpustakaan/data/umum/files/"+uniqueName);
+
+const uploadTask=storageRef.put(file);
+
+
+
+uploadTask.on("state_changed",
+
+function(snapshot){
+
+const progress=(snapshot.bytesTransferred/snapshot.totalBytes)*100;
+
+const progressBar = document.getElementById("progress_"+tempId);
+if(progressBar){
+progressBar.value = progress;
+}
+},
+
+function(error){
+
+alert("Upload gagal");
+
+document.getElementById(tempId).remove();
+
+},
+
+function(){
+
+uploadTask.snapshot.ref.getDownloadURL().then(function(downloadURL){
+
+const orderData = {
+    deskripsi: deskripsi,
+    nama_file: file.name,
+    fileURL: downloadURL,
+    storagePath: "dwitra/perpustakaan/data/umum/files/"+uniqueName,
+    deliveryTime: firebase.database.ServerValue.TIMESTAMP,
+    downloadCount: 0
+};
+ordersRef.push(orderData);
+
+document.getElementById(tempId).remove();
+
+});
+
+}
+
+);
+
+document.getElementById("Deskripsi").value="";
+document.getElementById("fileInput").value="";
+
+}
+
+
+        function displayUserEmail() {
+            firebase.auth().onAuthStateChanged(function(user) {
+                if (user) {
+                } else {
+                    window.location.href = 'login.html';
+                }
+            });
+        }
+
+        window.onload = function() {
+            displayUserEmail();
+
+            ordersRef.orderByChild("deliveryTime").on('value', function(snapshot) {
+                renderOrders(snapshot);
+            });
+        };
+    </script>
+        <button class="back-button" onclick="window.location.href='menu perpus.html'">Kembali</button>
+</body>
+</html>
